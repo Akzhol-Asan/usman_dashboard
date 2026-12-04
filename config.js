@@ -1,5 +1,3 @@
-// Адрес сервера доски — ссылка веб-приложения Apps Script (заканчивается на /exec).
-// Вставьте свою ссылку между кавычками.
 window.BOARD_CONFIG = {
-  API_URL: 'ВСТАВЬТЕ_ССЫЛКУ_НА_APPS_SCRIPT/exec'
+  API_URL: 'https://script.google.com/macros/s/AKfycbzMPqWQzBx-zgHPdMiDlzvvR_dEmrGyX-2p1QAbFL5k1upw0E7WWp_AzdmAR9LZf9q4/exec'
 };
