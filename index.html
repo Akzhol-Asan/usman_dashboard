@@ -8,12 +8,14 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Проекты">
+<meta name="apple-mobile-web-app-title" content="Projects">
+<meta name="application-name" content="Projects">
 <meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>Доска проектов</title>
+<title>Projects</title>
 <script src="config.js"></script>
 <style>
   :root {
@@ -152,6 +154,16 @@
   .opt.cur { background: #2f2f35; }
   .opt .ck { margin-left: auto; color: var(--green); font-weight: 700; }
 
+  /* меню ⋮ (только телефон) */
+  .kebab { display: none; width: 40px; padding: 0; font-size: 22px; line-height: 1; flex: none; }
+  .morewrap { position: relative; display: none; }
+  .more { display: none; position: absolute; right: 0; top: 46px; z-index: 20; min-width: 250px; background: #26262b; border: 1px solid #34343a; border-radius: 14px; padding: 6px; box-shadow: 0 14px 34px rgba(0,0,0,.55); }
+  .more.open { display: block; }
+  .more button { width: 100%; white-space: nowrap; height: 46px; border: none; background: none; border-radius: 10px; display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: 15px; color: var(--text); text-align: left; }
+  .more button:hover { background: #303036; }
+  .steps { margin: 0 0 14px; padding-left: 20px; color: var(--text); font-size: 15px; line-height: 1.6; }
+  .steps b { font-weight: 700; }
+
   /* подтверждение и уведомления */
   .cf { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; padding: 16px; }
   .cf.open { display: flex; }
@@ -192,12 +204,17 @@
   .em { font-size: 12px; color: var(--dim); margin-bottom: 4px; }
   .tag { display: inline-block; background: rgba(255,184,77,.14); color: #ffb84d; border-radius: 8px; padding: 1px 8px; font-size: 12px; font-weight: 700; margin-right: 6px; }
 
+  @media (display-mode: standalone) { .morewrap { display: none !important; } }
   @media (max-width: 760px) {
     .wrap { padding: 16px 12px 40px; padding-top: max(16px, env(safe-area-inset-top)); padding-bottom: max(40px, env(safe-area-inset-bottom)); }
     h1 { font-size: 22px; }
     .tools { width: 100%; }
     input[type=search] { flex: 1; width: auto; }
     .table { display: none; }
+    .morewrap, .kebab { display: inline-flex; align-items: center; justify-content: center; }
+    .tools { flex-wrap: nowrap; }
+    .tools input[type=search] { min-width: 0; }
+    .tools > button { flex: none; }
     .chart { grid-template-columns: 92px minmax(0,1fr); gap: 14px; padding: 12px 14px; border-radius: 16px; margin-bottom: 12px; }
     .donut { width: 92px; height: 92px; }
     .donut .c b { font-size: 22px; }
@@ -230,6 +247,12 @@
     <div class="tools">
       <input type="search" id="q" placeholder="Поиск по проекту">
       <button id="refresh">Обновить</button>
+      <div class="morewrap">
+        <button class="kebab" id="moreBtn" aria-label="Меню" aria-haspopup="menu">⋮</button>
+        <div class="more" id="moreMenu" role="menu">
+          <button id="installBtn" role="menuitem"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Добавить на главный экран</button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -278,6 +301,14 @@
     <p id="cfText"></p>
     <button class="sbtn red" id="cfYes">Удалить</button>
     <button class="sbtn gray" id="cfNo">Отмена</button>
+  </div>
+</div>
+
+<div class="cf" id="help">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <h4>Добавить на главный экран</h4>
+    <div id="helpBody"></div>
+    <button class="sbtn gray" id="helpOk">Понятно</button>
   </div>
 </div>
 
@@ -361,6 +392,57 @@
     });
   };
   document.getElementById('logout').onclick = function () { setKey(''); DATA = []; render(); showLogin(); };
+
+  /* ---------- меню ⋮ и установка на главный экран ---------- */
+  var installEvt = null;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; });
+  window.addEventListener('appinstalled', function () {
+    installEvt = null;
+    if (typeof toast === 'function') toast('✓ Приложение добавлено на главный экран');
+  });
+
+  function installHelp() {
+    var ua = navigator.userAgent || '';
+    var ios = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var inApp = /Telegram|WhatsApp|Instagram|FBAN|FBAV|Line\//i.test(ua);
+    if (inApp) return '<p>Сейчас доска открыта внутри мессенджера, отсюда добавить нельзя.</p><ol class="steps">' +
+      '<li>Нажмите <b>⋮</b> или <b>⋯</b> вверху справа</li><li>Выберите <b>«Открыть в браузере»</b></li><li>В браузере снова нажмите <b>⋮ → Добавить на главный экран</b></li></ol>';
+    if (ios) {
+      var safari = /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|YaBrowser/i.test(ua);
+      return (safari ? '' : '<p>На iPhone добавить на экран можно только из <b>Safari</b> — откройте эту ссылку в нём.</p>') +
+        '<ol class="steps"><li>Нажмите <b>«Поделиться»</b> (квадрат со стрелкой вверх) внизу экрана</li>' +
+        '<li>Прокрутите и выберите <b>«На экран „Домой“»</b></li><li>Нажмите <b>«Добавить»</b></li></ol>';
+    }
+    return '<ol class="steps"><li>Откройте меню браузера <b>⋮</b> (вверху справа)</li>' +
+      '<li>Выберите <b>«Установить приложение»</b> или <b>«Добавить на главный экран»</b></li><li>Подтвердите <b>«Установить»</b></li></ol>' +
+      '<p style="font-size:13px">Если такого пункта нет — приложение, скорее всего, уже установлено: поищите иконку на экране телефона.</p>';
+  }
+
+  function closeMore() {
+    document.getElementById('moreMenu').classList.remove('open');
+  }
+  document.getElementById('moreBtn').onclick = function (e) {
+    e.stopPropagation();
+    document.getElementById('moreMenu').classList.toggle('open');
+  };
+  document.addEventListener('click', closeMore);
+  document.getElementById('installBtn').onclick = function (e) {
+    e.stopPropagation();
+    closeMore();
+    if (installEvt) {
+      var ev = installEvt;
+      installEvt = null;
+      ev.prompt();
+      ev.userChoice.then(function (c) {
+        if (c && c.outcome !== 'accepted') installEvt = null;
+      }).catch(function () {});
+      return;
+    }
+    document.getElementById('helpBody').innerHTML = installHelp();
+    document.getElementById('help').classList.add('open');
+  };
+  document.getElementById('helpOk').onclick = function () { document.getElementById('help').classList.remove('open'); };
+  document.getElementById('help').onclick = function (e) { if (e.target.id === 'help') document.getElementById('help').classList.remove('open'); };
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
